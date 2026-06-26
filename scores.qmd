@@ -1,0 +1,54 @@
+---
+title: "Scores"
+format: html
+execute:
+  echo: true
+  warning: false
+  error: false
+---
+
+This Quarto document shows the top 10 US men's basketball teams by games played,
+computed from `Games.csv` using R and the tidyverse.
+
+```{r}
+# Load tidyverse and read Games.csv
+library(tidyverse)
+
+# Read the data (adjust path if needed)
+games <- read_csv("Games.csv")
+
+# Filter to US men's games if such columns exist
+g <- games
+if ("Country" %in% names(g)) {
+  g <- g %>% filter(str_detect(Country, regex("US|United States|USA", ignore_case = TRUE)))
+}
+if ("Gender" %in% names(g)) {
+  g <- g %>% filter(str_detect(Gender, regex("Men|M", ignore_case = TRUE)))
+} else if ("Sex" %in% names(g)) {
+  g <- g %>% filter(str_detect(Sex, regex("Men|M", ignore_case = TRUE)))
+}
+
+# Compute games played per team. Handle common schemas:
+if (all(c("HomeTeam", "AwayTeam") %in% names(g))) {
+  team_counts <- g %>%
+    select(HomeTeam, AwayTeam) %>%
+    pivot_longer(everything(), values_to = "team") %>%
+    filter(!is.na(team) & team != "") %>%
+    count(team, name = "games_played") %>%
+    arrange(desc(games_played))
+} else if ("Team" %in% names(g)) {
+  team_counts <- g %>%
+    filter(!is.na(Team) & Team != "") %>%
+    count(Team, name = "games_played") %>%
+    arrange(desc(games_played))
+} else {
+  stop("Could not find team columns; expected 'HomeTeam'/'AwayTeam' or 'Team'.")
+}
+
+top10 <- team_counts %>% slice_max(games_played, n = 10)
+
+# Display the top 10 as a table
+knitr::kable(top10)
+```
+
+Render with `quarto render scores.qmd` or preview with `quarto preview`.
